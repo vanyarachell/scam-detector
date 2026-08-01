@@ -6,6 +6,8 @@ Paste in a message (email, SMS, chat) and get an instant **Low / Medium / High**
 risk score, with the specific reasons behind it. Fully self-contained — no
 external APIs, no credentials, no network calls.
 
+![Screenshot of the detector flagging a phishing message as High Risk, with reasons listed](docs/demo.png)
+
 ## How it works
 
 - **Keyword + regex matching** across three categories: urgency language
