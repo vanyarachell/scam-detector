@@ -9,6 +9,12 @@ risk score with the specific reasons that drove the score.
 import re
 from dataclasses import dataclass, field
 
+try:
+    from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
+    _sentiment_analyzer = SentimentIntensityAnalyzer()
+except ImportError:
+    _sentiment_analyzer = None
+
 
 @dataclass
 class DetectionResult:
@@ -16,6 +22,12 @@ class DetectionResult:
     risk_level: str
     reasons: list[str] = field(default_factory=list)
     matched_categories: list[str] = field(default_factory=list)
+    sentiment_compound: float | None = None
+
+
+def sentiment_available() -> bool:
+    """Whether the local VADER sentiment analyzer is installed and usable."""
+    return _sentiment_analyzer is not None
 
 
 # Each category: (weight per match, phrases/patterns, human-readable label)
@@ -61,6 +73,10 @@ _WEIGHT_URGENCY = 2
 _WEIGHT_CREDENTIAL = 3
 _WEIGHT_REWARD_THREAT = 2
 _WEIGHT_PATTERN = 1
+_WEIGHT_SENTIMENT = 2
+
+# VADER compound score at or below this is considered strongly negative/alarming
+_NEGATIVE_SENTIMENT_THRESHOLD = -0.4
 
 # Score thresholds -> risk level
 _LOW_MAX = 2
@@ -75,8 +91,12 @@ def _find_phrase_matches(text_lower: str, phrases: list[str]) -> list[str]:
     return found
 
 
-def analyze_message(message: str) -> DetectionResult:
-    """Analyze a message and return a DetectionResult with score, risk level, and reasons."""
+def analyze_message(message: str, use_sentiment: bool = True) -> DetectionResult:
+    """Analyze a message and return a DetectionResult with score, risk level, and reasons.
+
+    use_sentiment: if True and the local VADER analyzer is available, factor in
+    strongly negative/alarming sentiment as an additional signal (v2 enhancement).
+    """
     if not message or not message.strip():
         return DetectionResult(score=0, risk_level="Low", reasons=["Empty message"], matched_categories=[])
 
@@ -84,6 +104,7 @@ def analyze_message(message: str) -> DetectionResult:
     score = 0
     reasons: list[str] = []
     matched_categories: list[str] = []
+    sentiment_compound = None
 
     urgency_hits = _find_phrase_matches(text_lower, _URGENCY_PHRASES)
     if urgency_hits:
@@ -115,6 +136,15 @@ def analyze_message(message: str) -> DetectionResult:
             matched_categories.append(label)
             reasons.append(f"Suspicious pattern: {label}")
 
+    if use_sentiment and _sentiment_analyzer is not None:
+        sentiment_compound = _sentiment_analyzer.polarity_scores(message)["compound"]
+        if sentiment_compound <= _NEGATIVE_SENTIMENT_THRESHOLD:
+            score += _WEIGHT_SENTIMENT
+            matched_categories.append("Alarming sentiment")
+            reasons.append(
+                f"Strongly negative/alarming tone detected (sentiment compound={sentiment_compound:.2f})"
+            )
+
     if score <= _LOW_MAX:
         risk_level = "Low"
     elif score <= _MEDIUM_MAX:
@@ -130,6 +160,7 @@ def analyze_message(message: str) -> DetectionResult:
         risk_level=risk_level,
         reasons=reasons,
         matched_categories=matched_categories,
+        sentiment_compound=sentiment_compound,
     )
 
 

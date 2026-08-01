@@ -1,1 +1,2 @@
 streamlit>=1.30
+vaderSentiment>=3.3

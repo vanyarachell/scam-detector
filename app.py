@@ -13,7 +13,7 @@ RISK_COLORS = {
 }
 
 st.title("🛡️ Scam / Phishing Message Detector")
-st.caption("Lightweight v1 — keyword & regex based, fully local, no external APIs.")
+st.caption("Keyword & regex based, plus local sentiment analysis (VADER) — fully offline, no external APIs.")
 
 message = st.text_area("Paste a message to check:", height=180, placeholder="Paste an email, SMS, or chat message here...")
 
@@ -41,5 +41,8 @@ if st.button("Check", type="primary"):
         for reason in result.reasons:
             st.write(f"- {reason}")
 
+        if result.sentiment_compound is not None:
+            st.caption(f"Sentiment compound score: {result.sentiment_compound:.2f} (range -1 to 1, more negative = more alarming tone)")
+
 st.divider()
-st.caption("This is a heuristic v1 detector (keyword + regex matching). No messages are sent anywhere.")
+st.caption("Heuristic detector: keyword/regex matching + local VADER sentiment analysis. No messages are sent anywhere.")
